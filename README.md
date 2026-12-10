@@ -179,13 +179,21 @@ nginx -t -c /etc/nginx/uci.conf && /etc/init.d/nginx reload
 这三个问题里，**语音重复是 xterm.js 自身的缺陷**（另外两个是 Warpgate 侧的配置/接线问题），
 所以本补丁同时向上游反馈：
 
-- **xterm.js**：`CompositionHelper.keydown()` 在合成期间收到虚拟键（`keyCode 252` / `key "Unidentified"`）
+**xterm.js**（语音重复）
+
+- Issue：<https://github.com/xtermjs/xterm.js/issues/6398>
+  —— `CompositionHelper.keydown()` 在合成期间收到虚拟键（`keyCode 252` / `key "Unidentified"`）
   会提前提交预编辑文字，导致语音输入的句子被发送两次。
-  上游 PR：见本仓库的「Upstream」小节链接（issue + PR）。
-- **Warpgate**：
-  - 终端字体改用系统等宽字体，或使用 xterm.js 的 `addon-web-fonts`（该 addon 就是为了解决
-    "Web 字体晚于首次测量到达"这个问题）；
-  - 终端接入 `attachCustomKeyEventHandler`，把 `Ctrl+C`（有选区时）/`Ctrl+V` 交还浏览器。
+- PR：<https://github.com/xtermjs/xterm.js/pull/6399>
+  —— 合成期间忽略"物理键盘不可能产生"的按键；附两个单元测试（其中一个在修复前会失败）。
+
+**Warpgate**（字体与剪贴板）
+
+- Issue：<https://github.com/warp-tech/warpgate/issues/3073>
+  —— 终端字体改用系统等宽字体，或使用 xterm.js 的 `addon-web-fonts`
+  （该 addon 就是为了解决"Web 字体晚于首次测量到达"这个问题）。
+- Issue：<https://github.com/warp-tech/warpgate/issues/3074>
+  —— 终端接入 `attachCustomKeyEventHandler`，把 `Ctrl+C`（有选区时）/`Ctrl+V` 交还浏览器。
 
 ## 七、脱敏说明
 
