@@ -1,0 +1,54 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>composition test</title></head>
+<body style="background:#111;color:#ddd;font:13px monospace">
+<div id="t" style="width:600px;height:200px"></div>
+<pre id="out">running</pre>
+<script type="module">
+window.onerror = (m, s, l, c, e) => { document.getElementById('out').textContent = 'ERROR: ' + m + ' @' + l + ':' + c + ' ' + (e && e.stack || ''); };
+try {
+const q = new URLSearchParams(location.search);
+const bundle = q.get('bundle') || 'xterm-patched.js';
+const mod = await import('/' + bundle);
+const Terminal = mod.t;
+const term = new Terminal({ allowProposedApi: true, cursorBlink: false, cols: 80, rows: 10, fontSize: 14 });
+const sent = [];
+term.onData(d => sent.push(d));
+term.open(document.getElementById('t'));
+const tick = (ms) => new Promise(r => setTimeout(r, ms));
+await tick(400);
+const ta = term._core.textarea;
+ta.focus();
+const comp = (type, data) => ta.dispatchEvent(new CompositionEvent(type, { data: data == null ? '' : data, bubbles: true, composed: true }));
+const key = (k, code) => ta.dispatchEvent(new KeyboardEvent('keydown', { key: k, keyCode: code, which: code, bubbles: true, cancelable: true, isComposing: true }));
+
+sent.length = 0;
+ta.value = '';
+comp('compositionstart', '');
+await tick(30);
+ta.value = '今天天气很好';
+comp('compositionupdate', '今天天气很好');
+await tick(30);
+key('Unidentified', 252);                 // virtual key the IME emits mid sentence
+await tick(30);
+ta.value = '今天天气不错啊';
+comp('compositionupdate', '今天天气不错啊');
+await tick(30);
+comp('compositionend', '今天天气不错啊');
+await tick(200);
+
+let buf = '';
+for (const d of sent) for (const ch of d) buf += ch;
+document.getElementById('out').textContent = JSON.stringify({
+  bundle,
+  sent,
+  buf,
+  sentCount: sent.length,
+  pass: sent.length === 1 && buf === '今天天气不错啊',
+});
+} catch (err) {
+  document.getElementById('out').textContent = 'ERROR: ' + (err && err.stack || err);
+}
+</script>
+</body>
+</html>

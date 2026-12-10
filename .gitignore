@@ -1,0 +1,22 @@
+# 本地生成物（由 local-test/run.ps1 产出）
+local-test/xterm-orig.js
+local-test/xterm-patched.js
+local-test/dump_*.txt
+local-test/dump_*.txt.err
+local-test/edge-profile/
+local-test/server.log
+local-test/server.err
+local-test/run-output.txt
+
+# 本机私有配置（真实地址、端口、凭据一律不进版本库）
+config.local.json
+hosts.local.json
+*.local.json
+*.local.ps1
+*.local.sh
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

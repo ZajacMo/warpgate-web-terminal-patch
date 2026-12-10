@@ -1,0 +1,7 @@
+{
+  "_comment": "脱敏映射表模板：把工作副本里的真实地址替换成占位符后再发布。复制成 desensitize.local.json 并填入自己的真实值（该文件已在 .gitignore 中，不会进版本库）。键是待替换的原文，值是替换后的占位符。",
+  "ssh.old.example.org": "ssh.example.com",
+  "192.168.1.1": "192.168.x.1",
+  "203.0.113.99": "203.0.113.10",
+  "router-hostname": "router"
+}

@@ -1,0 +1,85 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>composition regression</title></head>
+<body style="background:#111;color:#ddd;font:13px monospace">
+<div id="t" style="width:600px;height:200px"></div>
+<pre id="out">running</pre>
+<script type="module">
+window.onerror = (m, s, l, c, e) => { document.getElementById('out').textContent = 'ERROR: ' + m + ' ' + (e && e.stack || ''); };
+try {
+const q = new URLSearchParams(location.search);
+const bundle = q.get('bundle') || 'xterm-patched.js';
+const mod = await import('/' + bundle);
+const Terminal = mod.t;
+const term = new Terminal({ allowProposedApi: true, cursorBlink: false, cols: 80, rows: 10, fontSize: 14 });
+const sent = [];
+term.onData(d => sent.push(d));
+term.open(document.getElementById('t'));
+const tick = (ms) => new Promise(r => setTimeout(r, ms));
+await tick(400);
+const ta = term._core.textarea;
+ta.focus();
+const comp = (type, data) => ta.dispatchEvent(new CompositionEvent(type, { data: data == null ? '' : data, bubbles: true, composed: true }));
+const key = (k, code, composing) => ta.dispatchEvent(new KeyboardEvent('keydown', {
+  key: k, keyCode: code, which: code, bubbles: true, cancelable: true, isComposing: !!composing }));
+const reset = () => { sent.length = 0; ta.value = ''; };
+
+const results = {};
+
+// A) plain ascii typing must still reach the shell
+reset();
+key('a', 65, false);
+await tick(80);
+results.plainTyping = { sent: sent.slice() };
+
+// B) normal IME commit (pinyin): composition + IME key(229) + commit
+reset();
+comp('compositionstart', '');
+await tick(30);
+ta.value = 'ni';
+comp('compositionupdate', 'ni');
+await tick(30);
+key('Process', 229, true);          // what Chrome reports for IME keys
+await tick(30);
+ta.value = '你';
+comp('compositionend', '你');
+await tick(150);
+results.imeCommit = { sent: sent.slice() };
+
+// C) voice flow: partial pre-edit + virtual key 252 + re-organised sentence
+reset();
+comp('compositionstart', '');
+await tick(30);
+ta.value = '今天天气很好';
+comp('compositionupdate', '今天天气很好');
+await tick(30);
+key('Unidentified', 252, true);
+await tick(30);
+ta.value = '今天天气不错啊';
+comp('compositionupdate', '今天天气不错啊');
+await tick(30);
+comp('compositionend', '今天天气不错啊');
+await tick(150);
+results.voiceFlow = { sent: sent.slice(), pass: sent.length === 1 && sent[0] === '今天天气不错啊' };
+
+// D) a real key pressed while an IME composition is open must not be sent
+reset();
+comp('compositionstart', '');
+await tick(30);
+ta.value = 'ni';
+comp('compositionupdate', 'ni');
+await tick(30);
+key('x', 88, true);
+await tick(60);
+ta.value = '你';
+comp('compositionend', '你');
+await tick(150);
+results.keyDuringComposition = { sent: sent.slice() };
+
+document.getElementById('out').textContent = JSON.stringify({ bundle, results }, null, 1);
+} catch (err) {
+  document.getElementById('out').textContent = 'ERROR: ' + (err && err.stack || err);
+}
+</script>
+</body>
+</html>
