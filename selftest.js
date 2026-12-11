@@ -161,6 +161,45 @@ window.__voiceCompTest = async () => {
   };
 };
 
+// Regression check: pressing backspace inside an IME composition (to erase the
+// pinyin that is not committed yet) must NOT send a backspace to the shell - the
+// characters that are already committed have to survive.
+window.__backspaceCompTest = async () => {
+  const ta = term._core.textarea;
+  ta.focus();
+  window.__sent.length = 0;
+  const tick = (ms) => new Promise(r => setTimeout(r, ms));
+  const comp = (type, data) => ta.dispatchEvent(
+    new CompositionEvent(type, { data: data == null ? '' : data, bubbles: true, composed: true }));
+  const key = (k, code) => ta.dispatchEvent(new KeyboardEvent('keydown', {
+    key: k, keyCode: code, which: code, bubbles: true, cancelable: true, isComposing: true }));
+  const bi = (type) => ta.dispatchEvent(new InputEvent('beforeinput', {
+    inputType: type, data: null, bubbles: true, composed: false, cancelable: true }));
+  const inp = (type) => ta.dispatchEvent(new InputEvent('input', {
+    inputType: type, data: null, bubbles: true, composed: false, cancelable: true }));
+
+  ta.value = '';
+  bi('insertText');
+  ta.value = 'abc';
+  ta.dispatchEvent(new InputEvent('input', {
+    inputType: 'insertText', data: 'abc', bubbles: true, composed: false, cancelable: true }));
+  await tick(60);
+  comp('compositionstart', '');
+  await tick(20);
+  ta.value = 'nihao';
+  comp('compositionupdate', 'nihao');
+  await tick(20);
+  key('Backspace', 8);
+  await tick(20);
+  bi('deleteContentBackward');
+  ta.value = 'nih';
+  inp('deleteContentBackward');
+  await tick(120);
+
+  const joined = window.__sent.join('');
+  return { sent: window.__sent.slice(), shellLineBuffer: joined, ok: joined === 'abc' };
+};
+
 window.__armCopyProbe = () => {
   window.__copyProbe = null;
   document.addEventListener('copy', e => {
@@ -174,13 +213,16 @@ window.__armCopyProbe = () => {
 document.getElementById('st').textContent =
   'ready — click into the terminal area, then speak one short sentence (Win+H), then wait 2 s';
 
-// automatic check of the composition fix (no microphone needed)
+// automatic checks of the composition fix (no microphone needed)
 (async () => {
   try {
     const r = await window.__voiceCompTest();
+    const b = await window.__backspaceCompTest();
     document.getElementById('st').textContent =
       'composition test: ' + (r.ok ? 'PASS' : 'FAIL') +
       '  sent=' + JSON.stringify(r.sent) +
+      '\nbackspace-in-composition test: ' + (b.ok ? 'PASS' : 'FAIL') +
+      '  sent=' + JSON.stringify(b.sent) +
       '\nstill open: click into the terminal, speak one short sentence (Win+H), wait 2 s, then check __trace()';
   } catch (e) {
     document.getElementById('st').textContent = 'composition test error: ' + e;

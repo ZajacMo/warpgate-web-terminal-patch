@@ -19,8 +19,9 @@ pwsh -File .\run.ps1
 真实的语音输入是：合成开始 → 预编辑文字增长 → 说话过程中输入法发出一个虚拟按键
 （`keyCode 252` / `key "Unidentified"`）→ 输入法把整句重新整理 → 合成结束。
 
-`test.html` 只测这一条路径；`test2.html` 额外测三个回归用例：
-普通打字、正常拼音提交、合成中按了普通键。
+`test.html` 只测语音这一条路径；`test2.html` 额外测三个回归用例：
+普通打字、正常拼音提交、合成中按了普通键；`test3.html` 测"合成中按退格删拼音，
+已提交的字符不能被退掉"。
 
 ## 期望结果
 
@@ -28,5 +29,9 @@ pwsh -File .\run.ps1
 |---|---|---|
 | `test.html` | 发 2 次（`pass: false`） | 发 1 次（`pass: true`） |
 | `test2.html` | 语音用例 `pass: false`；合成中按普通键会漏出拼音原文 | 语音用例 `pass: true`；不再漏出 |
+| `test3.html` | 合成中按退格：拼音漏出去 + 多一个退格（`ok: false`） | 已提交字符完好（`ok: true`） |
 
 `plainTyping` 和 `imeCommit` 两项在两份 bundle 上必须一致（说明补丁没有破坏正常输入）。
+
+> 注意：脚本用 `?bundle=...&cb=<时间戳>` 加载 bundle，`cb` 是缓存击穿参数——
+> 少了它，浏览器可能复用上一次的缓存 bundle，测出来的结果会是假的。

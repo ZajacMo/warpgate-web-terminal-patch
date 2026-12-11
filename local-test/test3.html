@@ -1,0 +1,63 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>composition backspace regression</title></head>
+<body style="background:#111;color:#ddd;font:13px monospace">
+<div id="t" style="width:600px;height:200px"></div>
+<pre id="out">running</pre>
+<script type="module">
+window.onerror = (m, s, l, c, e) => { document.getElementById('out').textContent = 'ERROR: ' + m + ' ' + (e && e.stack || ''); };
+try {
+const q = new URLSearchParams(location.search);
+const bundle = q.get('bundle') || 'xterm-patched.js';
+const mod = await import('/' + bundle);
+const Terminal = mod.t;
+const term = new Terminal({ allowProposedApi: true, cursorBlink: false, cols: 80, rows: 10, fontSize: 14 });
+const sent = [];
+term.onData(d => sent.push(d));
+term.open(document.getElementById('t'));
+const tick = (ms) => new Promise(r => setTimeout(r, ms));
+await tick(400);
+const ta = term._core.textarea;
+ta.focus();
+const comp = (type, data) => ta.dispatchEvent(new CompositionEvent(type, { data: data == null ? '' : data, bubbles: true, composed: true }));
+const key = (k, code, composing) => ta.dispatchEvent(new KeyboardEvent('keydown', {
+  key: k, keyCode: code, which: code, bubbles: true, cancelable: true, isComposing: !!composing }));
+const bi = (type, data) => ta.dispatchEvent(new InputEvent('beforeinput', { inputType: type, data: data == null ? null : data, bubbles: true, composed: false, cancelable: true }));
+const inp = (type, data) => ta.dispatchEvent(new InputEvent('input', { inputType: type, data: data == null ? null : data, bubbles: true, composed: false, cancelable: true }));
+
+// 1) text that is already committed to the shell
+sent.length = 0;
+ta.value = '';
+bi('insertText', 'abc'); ta.value = 'abc'; inp('insertText', 'abc');
+await tick(60);
+
+// 2) pinyin composition is open, pre-edit text is "nihao"
+comp('compositionstart', '');
+await tick(20);
+ta.value = 'nihao';
+comp('compositionupdate', 'nihao');
+await tick(20);
+
+// 3) the user presses backspace to erase the uncommitted pinyin
+key('Backspace', 8, true);
+await tick(10);
+bi('deleteContentBackward', null);   // beforeinput fires before the value changes
+ta.value = 'nih';
+inp('deleteContentBackward', null);
+await tick(120);
+
+let buf = '';
+for (const d of sent) for (const ch of d) buf += ch;
+document.getElementById('out').textContent = JSON.stringify({
+  bundle,
+  sent: sent.slice(),
+  shellLineBuffer: buf,
+  // the committed text must survive: no backspace may reach the shell
+  ok: sent.join('') === 'abc',
+});
+} catch (err) {
+  document.getElementById('out').textContent = 'ERROR: ' + (err && err.stack || err);
+}
+</script>
+</body>
+</html>

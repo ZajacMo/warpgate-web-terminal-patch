@@ -68,7 +68,7 @@ foreach ($f in $files) {
 $ltSource = Join-Path $Source 'local-test'
 $ltTarget = Join-Path $Target 'local-test'
 New-Item -ItemType Directory -Force -Path $ltTarget | Out-Null
-foreach ($f in @('run.ps1', 'test.html', 'test2.html', 'README.md')) {
+foreach ($f in @('run.ps1', 'test.html', 'test2.html', 'test3.html', 'README.md')) {
     $src = Join-Path $ltSource $f
     if (-not (Test-Path $src)) { Write-Warning "skip (missing): local-test/$f"; continue }
     $text = [IO.File]::ReadAllText($src, [Text.Encoding]::UTF8)

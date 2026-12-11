@@ -31,13 +31,15 @@ Start-Sleep -Seconds 2
 
 try {
     $ud = Join-Path $here 'edge-profile'
-    foreach ($page in @('test.html', 'test2.html')) {
+    foreach ($page in @('test.html', 'test2.html', 'test3.html')) {
         foreach ($bundle in @('xterm-orig.js', 'xterm-patched.js')) {
             $out = Join-Path $here ("dump_" + $page + "_" + $bundle + ".txt")
+            # cache buster: the browser must not reuse a previously cached bundle
+            $cb = [DateTime]::UtcNow.Ticks
             $p = Start-Process -FilePath $Edge -WindowStyle Hidden -PassThru `
                 -ArgumentList '--headless', '--disable-gpu', '--no-first-run', "--user-data-dir=$ud",
-                '--virtual-time-budget=6000', '--dump-dom',
-                "http://127.0.0.1:$Port/$page`?bundle=$bundle" `
+                '--virtual-time-budget=8000', '--dump-dom',
+                "http://127.0.0.1:$Port/$page`?bundle=$bundle&cb=$cb" `
                 -RedirectStandardOutput $out -RedirectStandardError "$out.err"
             $p.WaitForExit(45000) | Out-Null
             if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }

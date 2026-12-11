@@ -122,12 +122,26 @@
         };
       }
 
+      // While an IME composition is running the textarea holds the *pre-edit* text,
+      // which has not been sent to the shell yet. A deletion there only shortens the
+      // pre-edit text (eg. backspace inside the pinyin that is not committed yet),
+      // so it must not be forwarded as a backspace - that would delete a character
+      // the user has already committed.
+      function isComposing() {
+        try {
+          return !!(core._compositionHelper && core._compositionHelper.isComposing);
+        } catch (e) {
+          return false;
+        }
+      }
+
       var origInputEvent = core._inputEvent.bind(core);
       core._inputEvent = function (e) {
         var type = e.inputType || '';
         var before = beforeValue;
         beforeValue = null;
-        if (before !== null && (type.indexOf('delete') === 0 || type === 'insertReplacementText')) {
+        if (!isComposing() && before !== null &&
+            (type.indexOf('delete') === 0 || type === 'insertReplacementText')) {
           var d = diff(before, ta.value);
           if (d.removed > 0 && d.tail) {
             core.coreService.triggerDataEvent('\x7f'.repeat(d.removed), true);
